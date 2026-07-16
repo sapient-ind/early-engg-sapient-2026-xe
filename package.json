@@ -1,0 +1,10 @@
+{
+  "name": "meridian-retail-bank",
+  "private": true,
+  "workspaces": ["apps/*", "packages/*", "backend"],
+  "scripts": {
+    "dev:backend": "npm run dev --workspace=backend",
+    "dev:onboarding": "npm run dev --workspace=meridian-onboarding",
+    "dev:transactions": "npm run dev --workspace=meridian-transactions"
+  }
+}
