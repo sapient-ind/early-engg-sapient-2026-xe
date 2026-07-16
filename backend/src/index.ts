@@ -3,6 +3,7 @@ import cors from 'cors';
 import { connectDb } from './db';
 import { customerRouter } from './routes/customers';
 import { transactionRouter } from './routes/transactions';
+import { loanRouter } from './routes/loans';
 import { errorHandler } from './middleware/errorHandler';
 
 const app = express();
@@ -14,6 +15,7 @@ app.use(express.json());
 
 app.use('/api/customers', customerRouter);
 app.use('/api/transactions', transactionRouter);
+app.use('/api/loans', loanRouter);
 
 app.use(errorHandler);
 
