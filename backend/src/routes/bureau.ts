@@ -1,5 +1,5 @@
 import { Router, Request, Response } from 'express';
-import { BureauResponseDTO, ApplicationQueueItem } from '../../../packages/shared-types/src';
+import { BureauResponseDTO, ApplicationQueueItem } from '@meridian/shared-types';
 
 const router = Router();
 

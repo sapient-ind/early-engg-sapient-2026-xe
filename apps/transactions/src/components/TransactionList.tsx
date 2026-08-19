@@ -3,6 +3,7 @@ import { Transaction } from '../types/transaction.types';
 
 interface Props {
   transactions: Transaction[];
+  total: number;
 }
 
 const TransactionRow = memo(({ tx }: { tx: Transaction }) => (
@@ -25,15 +26,8 @@ const TransactionRow = memo(({ tx }: { tx: Transaction }) => (
 
 TransactionRow.displayName = 'TransactionRow';
 
-export const TransactionList: React.FC<Props> = ({ transactions }) => {
-  const total = useMemo(
-    () =>
-      transactions
-        .filter((t) => t.status === 'posted')
-        .reduce((sum, t) => (t.type === 'deposit' ? sum + t.amount : sum - t.amount), 0),
-    [transactions],
-  );
-
+export const TransactionList: React.FC<Props> = ({ transactions , total}) => {
+ 
   return (
     <div>
       <p>Net posted total: ₹{total.toFixed(2)}</p>

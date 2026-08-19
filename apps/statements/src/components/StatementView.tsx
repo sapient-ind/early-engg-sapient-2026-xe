@@ -1,5 +1,5 @@
 import React, { useEffect, useState, lazy, Suspense } from 'react';
-import { TransactionDTO, StatementRow } from '../types/statement.types';
+import { BackendTransaction, StatementRow } from '../types/statement.types';
 import { mapTransactionToRow } from '../lib/statementMapper';
 import { VirtualisedList } from './VirtualisedList';
 
@@ -19,7 +19,7 @@ export const StatementView: React.FC<Props> = ({ accountId }) => {
   useEffect(() => {
     fetch(`${API_BASE}/api/transactions/${accountId}`)
       .then((r) => r.json())
-      .then((txns: TransactionDTO[]) => {
+      .then((txns: BackendTransaction[]) => {
         setRows(txns.map(mapTransactionToRow));
         setLoading(false);
       });
@@ -41,7 +41,7 @@ export const StatementView: React.FC<Props> = ({ accountId }) => {
             <span style={{ width: 120 }}>{row.displayDate}</span>
             <span style={{ flex: 1 }}>{row.description}</span>
             <span style={{ width: 100, textAlign: 'right' }}>{row.displayAmount}</span>
-            <span style={{ width: 120, textAlign: 'right' }}>₹{row.balance.toFixed(2)}</span>
+            <span style={{ width: 120, textAlign: 'right' }}>₹{row.balance?.toFixed(2)}</span>
           </div>
         )}
       />

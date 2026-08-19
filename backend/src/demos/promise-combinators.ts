@@ -1,4 +1,4 @@
-import { Db } from 'mongodb';
+import { Db, ObjectId } from 'mongodb';
 
 /**
  * Promise.all — parallel queries, fail-fast.
@@ -6,13 +6,13 @@ import { Db } from 'mongodb';
  */
 async function fetchApplicantDataParallel(db: Db, applicantId: string) {
   // BEFORE (sequential — slow):
-  // const customer = await db.collection('customers').findOne({ _id: applicantId });
+  // const customer = await db.collection('customers').findOne({ _id: new ObjectId(applicantId) });
   // const draft = await db.collection('loanDrafts').findOne({ applicantId });
   // const account = await db.collection('accounts').findOne({ customerId: applicantId });
 
   // AFTER (parallel — 3x faster when queries are independent):
   const [customer, draft, account] = await Promise.all([
-    db.collection('customers').findOne({ _id: applicantId }),
+    db.collection('customers').findOne({ _id: new ObjectId(applicantId) }),
     db.collection('loanDrafts').findOne({ applicantId }),
     db.collection('accounts').findOne({ customerId: applicantId }),
   ]);

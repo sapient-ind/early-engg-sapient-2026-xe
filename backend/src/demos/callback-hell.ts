@@ -4,6 +4,9 @@ import { MongoClient } from 'mongodb';
  * BEFORE: callback hell version of the /drafts endpoint logic.
  * Hard to read, hard to add error handling, and nested callbacks obscure control flow.
  * This is what the trainees refactor in class.
+ * 
+ * Note: Modern MongoDB driver uses Promises, so we simulate the old callback style
+ * to demonstrate callback hell patterns.
  */
 function saveDraftCallback(
   client: MongoClient,
@@ -11,17 +14,23 @@ function saveDraftCallback(
   data: Record<string, unknown>,
   callback: (err: Error | null, draftId?: string) => void,
 ) {
-  client.connect((connectErr) => {
-    if (connectErr) { callback(connectErr); return; }
-    const db = client.db('meridian');
-    db.collection('loanDrafts').insertOne(
-      { applicantId, data, status: 'draft', updatedAt: new Date() },
-      (insertErr, result) => {
-        if (insertErr) { callback(insertErr); return; }
-        callback(null, result?.insertedId?.toString());
-      },
-    );
-  });
+  // Simulate old callback-style by converting Promise to callback
+  client.connect()
+    .then(() => {
+      const db = client.db('meridian');
+      db.collection('loanDrafts').insertOne(
+        { applicantId, data, status: 'draft', updatedAt: new Date() }
+      )
+        .then((result) => {
+          callback(null, result.insertedId.toString());
+        })
+        .catch((insertErr) => {
+          callback(insertErr);
+        });
+    })
+    .catch((connectErr) => {
+      callback(connectErr);
+    });
 }
 
 /**
@@ -45,3 +54,4 @@ async function saveDraftAsync(
 }
 
 export { saveDraftCallback, saveDraftAsync };
+ 

@@ -1,3 +1,16 @@
+export interface BackendTransaction {
+  _id: string;
+  accountId: string;
+  type: 'deposit' | 'withdrawal' | 'transfer';
+  amount: number;
+  status: string;
+  idempotencyKey: string;
+  description?: string | null;
+  toAccountId?: string | null;
+  createdAt: string;
+}
+
+// Legacy DTO format (if needed for other use cases)
 export interface TransactionDTO {
   id: string;
   date: string;

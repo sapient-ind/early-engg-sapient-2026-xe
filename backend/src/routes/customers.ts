@@ -1,5 +1,6 @@
 import { Router, Request, Response } from 'express';
 import { z } from 'zod';
+import { MongoServerError } from 'mongodb';
 import { getDb } from '../db';
 import { CustomerDocument, AccountDocument } from '../types';
 
@@ -7,7 +8,10 @@ const router = Router();
 
 const CreateCustomerSchema = z.object({
   name: z.string().min(2),
-  pan: z.string().regex(/^[A-Z]{5}[0-9]{4}[A-Z]$/, 'Invalid PAN format'),
+  pan: z.preprocess(
+    (value) => (typeof value === 'string' ? value.toUpperCase() : value),
+    z.string().regex(/^[A-Z]{5}[0-9]{4}[A-Z]$/, 'Invalid PAN format'),
+  ),
   dob: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date must be YYYY-MM-DD'),
   address: z.object({
     line1: z.string().min(5),
@@ -25,29 +29,47 @@ router.post('/', async (req: Request, res: Response) => {
   }
 
   const db = getDb();
+  const pan = parse.data.pan;
+  const existingCustomer = await db.collection<CustomerDocument>('customers').findOne({ pan });
+
+  if (existingCustomer) {
+    res.status(409).json({ code: 'PAN_ALREADY_EXISTS', message: 'A customer with this PAN already exists' });
+    return;
+  }
+
   const customer: CustomerDocument = {
     ...parse.data,
+    pan,
     kycStatus: 'pending',
     createdAt: new Date(),
   };
 
-  const customerResult = await db.collection<CustomerDocument>('customers').insertOne(customer);
+  try {
+    const customerResult = await db.collection<CustomerDocument>('customers').insertOne(customer);
 
-  const account: AccountDocument = {
-    customerId: customerResult.insertedId.toString(),
-    type: 'savings',
-    balance: 0,
-    currency: 'INR',
-    createdAt: new Date(),
-  };
+    const account: AccountDocument = {
+      customerId: customerResult.insertedId.toString(),
+      type: 'savings',
+      balance: 0,
+      currency: 'INR',
+      createdAt: new Date(),
+    };
 
-  const accountResult = await db.collection<AccountDocument>('accounts').insertOne(account);
+    const accountResult = await db.collection<AccountDocument>('accounts').insertOne(account);
 
-  res.status(201).json({
-    customerId: customerResult.insertedId,
-    accountId: accountResult.insertedId,
-    message: 'Customer created and savings account opened',
-  });
+    res.status(201).json({
+      customerId: customerResult.insertedId,
+      accountId: accountResult.insertedId,
+      message: 'Customer created and savings account opened',
+    });
+  } catch (error) {
+    if (error instanceof MongoServerError && error.code === 11000) {
+      res.status(409).json({ code: 'PAN_ALREADY_EXISTS', message: 'A customer with this PAN already exists' });
+      return;
+    }
+
+    throw error;
+  }
 });
 
 // GET /api/accounts/:id
