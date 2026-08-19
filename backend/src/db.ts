@@ -1,4 +1,5 @@
 import { MongoClient, Db } from 'mongodb';
+import { initializeIndexes } from './db/init-indexes';
 
 let db: Db | null = null;
 let client: MongoClient | null = null;
@@ -7,6 +8,8 @@ export async function connectDb(uri: string): Promise<Db> {
   client = new MongoClient(uri);
   await client.connect();
   db = client.db('meridian');
+
+  console.log('✓ Connected to MongoDB');
 
   try {
     // Check if index exists before creating
@@ -35,36 +38,20 @@ export async function connectDb(uri: string): Promise<Db> {
         { pan: 1 },
         { unique: true, name: 'unique_customer_pan' },
       );
-      console.log('Created unique index on customers.pan');
+      console.log('✓ Created unique index on customers.pan');
     }
   } catch (error) {
     console.error('Error setting up customers index:', error);
     throw error;
   }
 
-  try {
-    // Create unique index on idempotency key to prevent race conditions
-    await db.collection('idempotencyKeys').createIndex(
-      { key: 1 },
-      { unique: true, name: 'unique_idempotency_key' },
-    );
-    
-    // Create TTL index to automatically delete expired idempotency keys
-    await db.collection('idempotencyKeys').createIndex(
-      { expiresAt: 1 },
-      { expireAfterSeconds: 0, name: 'ttl_idempotency_key' },
-    );
-  } catch (error) {
-    // Index might already exist, which is fine
-    if (error instanceof Error && !error.message.includes('already exists')) {
-      console.error('Error setting up idempotency index:', error);
-    }
-  }
+  // Initialize all required indexes
+  await initializeIndexes(db);
 
   return db;
 }
 
-export function getDb(): Db & { client: MongoClient } {
-  if (!db || !client) throw new Error('Database not connected. Call connectDb first.');
-  return Object.assign(db, { client });
+export function getDb(): Db {
+  if (!db) throw new Error('Database not connected. Call connectDb first.');
+  return db;
 }

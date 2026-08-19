@@ -24,29 +24,21 @@ export async function idempotencyMiddleware(
 
   const originalJson = res.json.bind(res);
   res.json = (body: unknown) => {
-    // Use transaction to ensure atomic insertion with unique constraint
-    const session = client.startSession();
-    
-    session.withTransaction(async () => {
-      await db.collection('idempotencyKeys').insertOne(
-        {
-          key,
-          statusCode: res.statusCode,
-          body,
-          createdAt: new Date(),
-        },
-        { session }
-      );
-    })
-    .catch((error) => {
-      // Ignore duplicate key errors (race condition handling)
-      if (error.code !== 11000) {
-        console.error('Failed to store idempotency key:', error);
-      }
-    })
-    .finally(() => {
-      session.endSession();
-    });
+    // Store idempotency key asynchronously (without blocking response)
+    // Use unique index on 'key' field to prevent duplicates
+    db.collection('idempotencyKeys')
+      .insertOne({
+        key,
+        statusCode: res.statusCode,
+        body,
+        createdAt: new Date(),
+      })
+      .catch((error) => {
+        // Ignore duplicate key errors (race condition handling)
+        if (error.code !== 11000) {
+          console.error('Failed to store idempotency key:', error);
+        }
+      });
     
     return originalJson(body);
   };
