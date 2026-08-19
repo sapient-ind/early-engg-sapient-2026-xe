@@ -1,12 +1,26 @@
 import { Router, Request, Response } from 'express';
 import { z } from 'zod';
 import { ObjectId } from 'mongodb';
+import rateLimit from 'express-rate-limit';
 import { getDb } from '../db';
 import { idempotencyMiddleware } from '../middleware/idempotency';
 import { TransactionDocument, TransactionStatus } from '../types/transaction.types';
 import { AccountDocument } from '../types';
 
 const router = Router();
+
+// Rate limiting middleware to prevent API abuse and resource exhaustion
+// Allows 100 requests per 15 minutes per IP address
+const transactionLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: 100, // Limit each IP to 100 requests per windowMs
+  message: {
+    code: 'RATE_LIMIT_EXCEEDED',
+    message: 'Too many requests from this IP, please try again later.',
+  },
+  standardHeaders: true, // Return rate limit info in the `RateLimit-*` headers
+  legacyHeaders: false, // Disable the `X-RateLimit-*` headers
+});
 
 const CreateTransactionSchema = z.object({
   accountId: z.string().min(1),
@@ -16,7 +30,7 @@ const CreateTransactionSchema = z.object({
   toAccountId: z.string().optional(),
 });
 
-router.post('/', idempotencyMiddleware, async (req: Request, res: Response) => {
+router.post('/', transactionLimiter, idempotencyMiddleware, async (req: Request, res: Response) => {
   const parse = CreateTransactionSchema.safeParse(req.body);
   if (!parse.success) {
     res.status(400).json({ code: 'VALIDATION_ERROR', message: parse.error.flatten() });
