@@ -2,7 +2,7 @@ import { Router, Request, Response } from 'express';
 import { z } from 'zod';
 import { MongoServerError } from 'mongodb';
 import { getDb } from '../db';
-import { CustomerDocument, AccountDocument } from '../types';
+import { CustomerDocument, AccountDocument, IdempotencyKeyDocument } from '../types';
 
 const router = Router();
 
@@ -30,6 +30,18 @@ router.post('/', async (req: Request, res: Response) => {
 
   const db = getDb();
   const pan = parse.data.pan;
+  const idempotencyKey = req.headers['idempotency-key'] as string | undefined;
+
+  // Check for idempotency key - if present, check if request already processed
+  if (idempotencyKey) {
+    const existingRequest = await db.collection<IdempotencyKeyDocument>('idempotencyKeys').findOne({ key: idempotencyKey });
+    
+    if (existingRequest) {
+      // Request already processed - return cached response
+      res.status(existingRequest.statusCode).json(existingRequest.response);
+      return;
+    }
+  }
   
   const existingCustomer = await db.collection<CustomerDocument>('customers').findOne({ pan });
 
@@ -62,11 +74,31 @@ router.post('/', async (req: Request, res: Response) => {
 
     const accountResult = await db.collection<AccountDocument>('accounts').insertOne(account);
 
-    res.status(201).json({
+    const responseData = {
       customerId: customerResult.insertedId,
       accountId: accountResult.insertedId,
       message: 'Customer created and savings account opened',
-    });
+    };
+
+    // Store idempotency key with response for future duplicate requests
+    if (idempotencyKey) {
+      const idempotencyDoc: IdempotencyKeyDocument = {
+        key: idempotencyKey,
+        statusCode: 201,
+        response: responseData,
+        createdAt: new Date(),
+        expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000), // 24 hours
+      };
+      
+      await db.collection<IdempotencyKeyDocument>('idempotencyKeys').insertOne(idempotencyDoc).catch((err) => {
+        // Ignore duplicate key errors (race condition handled)
+        if (!(err instanceof MongoServerError && err.code === 11000)) {
+          console.error('Failed to store idempotency key:', err);
+        }
+      });
+    }
+
+    res.status(201).json(responseData);
   } catch (error) {
     if (error instanceof MongoServerError && error.code === 11000) {
       res.status(409).json({ 

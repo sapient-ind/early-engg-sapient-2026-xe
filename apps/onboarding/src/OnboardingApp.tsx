@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
 import { PersonalDetailsStep } from './components/organisms/PersonalDetailsStep';
 import { AddressStep } from './components/organisms/AddressStep';
 import { ReviewStep } from './components/organisms/ReviewStep';
@@ -7,10 +7,14 @@ import { OnboardingStep, ApiStatus, PersonalDetails, Address } from './types/onb
 
 const API_BASE = import.meta.env.VITE_API_URL ?? 'http://localhost:4000';
 
+// Generate a unique idempotency key for this session
+const generateIdempotencyKey = () => `onboarding-${crypto.randomUUID()}-${Date.now()}`;
+
 export const OnboardingApp: React.FC = () => {
   const [step, setStep] = useState<OnboardingStep>({ kind: 'personal-details' });
   const [apiStatus, setApiStatus] = useState<ApiStatus>('idle');
   const [apiError, setApiError] = useState<string | null>(null);
+  const idempotencyKeyRef = useRef<string | null>(null);
 
   if (step.kind === 'personal-details') {
     return (
@@ -40,10 +44,19 @@ export const OnboardingApp: React.FC = () => {
     const handleSubmit = async () => {
       setApiStatus('submitting');
       setApiError(null);
+      
+      // Generate idempotency key once per review session - reuse for retries
+      if (!idempotencyKeyRef.current) {
+        idempotencyKeyRef.current = generateIdempotencyKey();
+      }
+      
       try {
         const res = await fetch(`${API_BASE}/api/customers`, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 
+            'Content-Type': 'application/json',
+            'Idempotency-Key': idempotencyKeyRef.current,
+          },
           body: JSON.stringify({
             name: step.personalDetails.name,
             pan: step.personalDetails.pan,
@@ -72,7 +85,11 @@ export const OnboardingApp: React.FC = () => {
           address={step.address}
           status={apiStatus}
           onSubmit={handleSubmit}
-          onBack={() => setStep({ kind: 'address', personalDetails: step.personalDetails })}
+          onBack={() => {
+            // Reset idempotency key when user goes back to edit
+            idempotencyKeyRef.current = null;
+            setStep({ kind: 'address', personalDetails: step.personalDetails });
+          }}
         />
       </>
     );

@@ -34,3 +34,12 @@ export interface ApiError {
   code: string;
   message: string;
 }
+
+export interface IdempotencyKeyDocument {
+  _id?: ObjectId;
+  key: string;
+  statusCode: number;
+  response: unknown;
+  createdAt: Date;
+  expiresAt: Date;
+}

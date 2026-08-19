@@ -48,6 +48,12 @@ export async function connectDb(uri: string): Promise<Db> {
       { key: 1 },
       { unique: true, name: 'unique_idempotency_key' },
     );
+    
+    // Create TTL index to automatically delete expired idempotency keys
+    await db.collection('idempotencyKeys').createIndex(
+      { expiresAt: 1 },
+      { expireAfterSeconds: 0, name: 'ttl_idempotency_key' },
+    );
   } catch (error) {
     // Index might already exist, which is fine
     if (error instanceof Error && !error.message.includes('already exists')) {

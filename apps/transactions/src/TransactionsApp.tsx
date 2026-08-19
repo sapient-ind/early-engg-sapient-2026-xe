@@ -7,7 +7,7 @@ import { apiClient } from './lib/apiClient';
 const API_BASE = import.meta.env.VITE_API_URL ?? 'http://localhost:4000';
 
 // Demo: hard-coded accountId — in real app, would come from router params
-const DEMO_ACCOUNT_ID = '6a702ac52d30b1787934fa73';
+const DEMO_ACCOUNT_ID = '6a8547d40d1e17cc107b4343';
 
 export const TransactionsApp: React.FC = () => {
   const [transactions, setTransactions] = useState<Transaction[]>([]);
