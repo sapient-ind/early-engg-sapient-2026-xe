@@ -28,5 +28,19 @@ export async function apiClient<TReq, TRes>(
 }
 
 export function generateIdempotencyKey(): string {
-  return `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  // Prefer the built-in UUID generator when available (modern browsers / Node).
+  // This is cryptographically strong and avoids collisions under concurrency.
+  try {
+    const rnd = (globalThis as any)?.crypto?.randomUUID?.();
+    if (typeof rnd === 'string' && rnd.length > 0) return rnd;
+  } catch (e) {
+    // ignore and fall back
+  }
+
+  // Fallback: include timestamp + high-entropy random string.
+  return `${Date.now()}-${Math.random().toString(36).slice(2)}-${Math.floor(
+    (typeof performance !== 'undefined' && performance.now)
+      ? performance.now()
+      : Math.random() * 1e9,
+  ).toString(36)}`;
 }
