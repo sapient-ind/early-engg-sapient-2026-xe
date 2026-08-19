@@ -1,9 +1,10 @@
 import { MongoClient, Db } from 'mongodb';
 
 let db: Db | null = null;
+let client: MongoClient | null = null;
 
 export async function connectDb(uri: string): Promise<Db> {
-  const client = new MongoClient(uri);
+  client = new MongoClient(uri);
   await client.connect();
   db = client.db('meridian');
 
@@ -15,7 +16,7 @@ export async function connectDb(uri: string): Promise<Db> {
   return db;
 }
 
-export function getDb(): Db {
-  if (!db) throw new Error('Database not connected. Call connectDb first.');
-  return db;
+export function getDb(): Db & { client: MongoClient } {
+  if (!db || !client) throw new Error('Database not connected. Call connectDb first.');
+  return Object.assign(db, { client });
 }

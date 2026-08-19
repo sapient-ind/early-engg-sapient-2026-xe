@@ -25,42 +25,70 @@ router.post('/', idempotencyMiddleware, async (req: Request, res: Response) => {
 
   const { accountId, type, amount, description, toAccountId } = parse.data;
   const db = getDb();
+  const client = db.client;
 
-  const account = await db
-    .collection<AccountDocument>('accounts')
-    .findOne({ _id: new ObjectId(accountId) });
+  // Start a session for transaction support
+  const session = client.startSession();
 
-  if (!account) {
-    res.status(404).json({ code: 'NOT_FOUND', message: 'Account not found' });
-    return;
+  try {
+    let result;
+    
+    // Execute operations within a transaction
+    await session.withTransaction(async () => {
+      // Verify account exists and check balance within transaction
+      const account = await db
+        .collection<AccountDocument>('accounts')
+        .findOne({ _id: new ObjectId(accountId) }, { session });
+
+      if (!account) {
+        throw new Error('ACCOUNT_NOT_FOUND');
+      }
+
+      if (type === 'withdrawal' && account.balance < amount) {
+        throw new Error('INSUFFICIENT_FUNDS');
+      }
+
+      const idempotencyKey = (req.headers['idempotency-key'] as string) ?? new ObjectId().toString();
+
+      const transaction: TransactionDocument = {
+        accountId,
+        type,
+        amount,
+        status: 'posted' as TransactionStatus,
+        idempotencyKey,
+        description,
+        toAccountId,
+        createdAt: new Date(),
+      };
+
+      // Insert transaction within the session
+      result = await db.collection<TransactionDocument>('transactions').insertOne(transaction, { session });
+
+      // Update balance atomically within the same transaction
+      const balanceDelta = type === 'deposit' ? amount : -amount;
+      await db
+        .collection<AccountDocument>('accounts')
+        .updateOne(
+          { _id: new ObjectId(accountId) },
+          { $inc: { balance: balanceDelta } },
+          { session }
+        );
+    });
+
+    res.status(201).json({ transactionId: result!.insertedId, status: 'posted' });
+  } catch (error: any) {
+    if (error.message === 'ACCOUNT_NOT_FOUND') {
+      res.status(404).json({ code: 'NOT_FOUND', message: 'Account not found' });
+      return;
+    }
+    if (error.message === 'INSUFFICIENT_FUNDS') {
+      res.status(422).json({ code: 'INSUFFICIENT_FUNDS', message: 'Balance too low' });
+      return;
+    }
+    res.status(500).json({ code: 'TRANSACTION_FAILED', message: 'Failed to process transaction' });
+  } finally {
+    await session.endSession();
   }
-
-  if (type === 'withdrawal' && account.balance < amount) {
-    res.status(422).json({ code: 'INSUFFICIENT_FUNDS', message: 'Balance too low' });
-    return;
-  }
-
-  const idempotencyKey = (req.headers['idempotency-key'] as string) ?? new ObjectId().toString();
-
-  const transaction: TransactionDocument = {
-    accountId,
-    type,
-    amount,
-    status: 'posted' as TransactionStatus,
-    idempotencyKey,
-    description,
-    toAccountId,
-    createdAt: new Date(),
-  };
-
-  const result = await db.collection<TransactionDocument>('transactions').insertOne(transaction);
-
-  const balanceDelta = type === 'deposit' ? amount : -amount;
-  await db
-    .collection<AccountDocument>('accounts')
-    .updateOne({ _id: new ObjectId(accountId) }, { $inc: { balance: balanceDelta } });
-
-  res.status(201).json({ transactionId: result.insertedId, status: 'posted' });
 });
 
 router.get('/:accountId', async (req: Request, res: Response) => {
