@@ -30,10 +30,15 @@ router.post('/', async (req: Request, res: Response) => {
 
   const db = getDb();
   const pan = parse.data.pan;
+  
   const existingCustomer = await db.collection<CustomerDocument>('customers').findOne({ pan });
 
   if (existingCustomer) {
-    res.status(409).json({ code: 'PAN_ALREADY_EXISTS', message: 'A customer with this PAN already exists' });
+    res.status(409).json({ 
+      code: 'PAN_ALREADY_EXISTS', 
+      message: 'A customer with this PAN already exists',
+      pan 
+    });
     return;
   }
 
@@ -64,7 +69,11 @@ router.post('/', async (req: Request, res: Response) => {
     });
   } catch (error) {
     if (error instanceof MongoServerError && error.code === 11000) {
-      res.status(409).json({ code: 'PAN_ALREADY_EXISTS', message: 'A customer with this PAN already exists' });
+      res.status(409).json({ 
+        code: 'PAN_ALREADY_EXISTS', 
+        message: 'A customer with this PAN already exists',
+        pan 
+      });
       return;
     }
 
