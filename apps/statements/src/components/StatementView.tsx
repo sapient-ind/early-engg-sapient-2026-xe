@@ -15,17 +15,28 @@ export const StatementView: React.FC<Props> = ({ accountId }) => {
   const [rows, setRows] = useState<StatementRow[]>([]);
   const [showPdf, setShowPdf] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    fetch(`${API_BASE}/api/transactions/${accountId}`)
-      .then((r) => r.json())
-      .then((txns: TransactionDTO[]) => {
+    const loadStatement = async () => {
+      try {
+        const response = await fetch(`${API_BASE}/api/transactions/${accountId}`);
+        if (!response.ok) throw new Error(`Request failed with status ${response.status}`);
+
+        const txns: TransactionDTO[] = await response.json();
         setRows(txns.map(mapTransactionToRow));
+      } catch {
+        setError('Unable to load statement. Please try again.');
+      } finally {
         setLoading(false);
-      });
+      }
+    };
+
+    loadStatement();
   }, [accountId]);
 
   if (loading) return <p aria-busy="true">Loading statement...</p>;
+  if (error) return <p role="alert">{error}</p>;
 
   return (
     <div>

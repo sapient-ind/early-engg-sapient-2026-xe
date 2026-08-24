@@ -14,7 +14,9 @@ export function calculateEmiSchedule(
 ): EmiScheduleRow[] {
   const r = annualRatePercent / 100 / 12;  // monthly interest rate
   // EMI formula: P * r * (1+r)^n / ((1+r)^n - 1)
-  const emi = principal * r * Math.pow(1 + r, tenureMonths) / (Math.pow(1 + r, tenureMonths) - 1);
+  const emi = r === 0
+    ? principal / tenureMonths
+    : principal * r * Math.pow(1 + r, tenureMonths) / (Math.pow(1 + r, tenureMonths) - 1);
 
   const schedule: EmiScheduleRow[] = [];
   let balance = principal;
