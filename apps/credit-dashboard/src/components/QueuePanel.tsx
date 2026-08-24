@@ -52,7 +52,7 @@ export const QueuePanel: React.FC<Props> = ({ queue, selectedId, onSelect }) => 
             key={item.applicantId}
             item={item}
             isSelected={item.applicantId === selectedId}
-            onSelect={onSelect}
+            onSelect={() => onSelect(item.applicantId)}
           />
         ))}
       </tbody>

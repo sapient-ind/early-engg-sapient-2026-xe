@@ -24,7 +24,7 @@ const mockBureauDb: Record<string, BureauResponseDTO> = {
 };
 
 // GET /api/bureau/:applicantId
-router.get('/:applicantId', (req: Request, res: Response) => {
+router.get('/bureau/:applicantId', (req: Request, res: Response) => {
   const report = mockBureauDb[req.params.applicantId];
   if (!report) {
     const notFound: BureauResponseDTO = { status: 'not-found', applicantId: req.params.applicantId };

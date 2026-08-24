@@ -38,6 +38,11 @@ export const OnboardingApp: React.FC = () => {
 
   if (step.kind === 'review') {
     const handleSubmit = async () => {
+      // Guard against multiple clicks if already submitting or completed
+      if (apiStatus === 'submitting' || apiStatus === 'success') {
+        return;
+      }
+
       setApiStatus('submitting');
       setApiError(null);
       try {

@@ -1,10 +1,23 @@
 {
   "name": "meridian-retail-bank",
   "private": true,
-  "workspaces": ["apps/*", "packages/*", "backend"],
+  "workspaces": [
+    "apps/*",
+    "packages/*",
+    "backend"
+  ],
   "scripts": {
     "dev:backend": "npm run dev --workspace=backend",
     "dev:onboarding": "npm run dev --workspace=meridian-onboarding",
-    "dev:transactions": "npm run dev --workspace=meridian-transactions"
+    "dev:transactions": "npm run dev --workspace=meridian-transactions",
+    "dev:statements": "npm run dev --workspace=meridian-statements",
+    "dev:loan-wizard": "npm run dev --workspace=meridian-loan-wizard",
+    "dev:credit-dashboard": "npm run dev --workspace=meridian-credit-dashboard",
+    "dev:disbursal": "npm run dev --workspace=meridian-disbursal",
+    "dev:rendering-sandbox": "npm run dev --workspace=meridian-rendering-sandbox",
+    "dev:all": "concurrently \"npm run dev:backend\" \"npm run dev:onboarding\" \"npm run dev:transactions\" \"npm run dev:statements\" \"npm run dev:loan-wizard\" \"npm run dev:credit-dashboard\" \"npm run dev:disbursal\" \"npm run dev:rendering-sandbox\""
+  },
+  "devDependencies": {
+    "concurrently": "^10.0.4"
   }
 }

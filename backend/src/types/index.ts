@@ -1,3 +1,4 @@
+import { ObjectId } from "mongodb";
 export interface CreateCustomerRequest {
   name: string;
   pan: string;
@@ -10,7 +11,7 @@ export interface CreateCustomerRequest {
 }
 
 export interface CustomerDocument {
-  _id?: string;
+  _id?: ObjectId| string;
   name: string;
   pan: string;
   dob: string;
@@ -20,7 +21,7 @@ export interface CustomerDocument {
 }
 
 export interface AccountDocument {
-  _id?: string;
+  _id?: ObjectId | string;
   customerId: string;
   type: 'savings' | 'current';
   balance: number;

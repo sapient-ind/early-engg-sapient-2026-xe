@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useRef, useEffect } from 'react';
 import { BureauPanel } from './components/BureauPanel';
 import { QueuePanel } from './components/QueuePanel';
 import { useLiveQueue } from './lib/useLiveQueue';
@@ -12,11 +12,59 @@ export const CreditDashboardApp: React.FC = () => {
   const [bureauReport, setBureauReport] = useState<BureauResponseDTO | null>(null);
   const queue = useLiveQueue();
 
+  // Track the controller of the in-flight request to handle rapid selections
+  const abortControllerRef = useRef<AbortController | null>(null);
+
   const handleSelect = useCallback(async (applicantId: string) => {
+    // 1. Instantly update selected ID and clear the stale report to prevent UI flickering
     setSelectedId(applicantId);
-    const res = await fetch(`${API_BASE}/api/bureau/${applicantId}`);
-    const report: BureauResponseDTO = await res.json();
-    setBureauReport(report);
+    setBureauReport(null);
+
+    // 2. Abort any previous pending fetch operation
+    if (abortControllerRef.current) {
+      abortControllerRef.current.abort();
+    }
+
+    // 3. Create a fresh controller for the current selection
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
+
+    try {
+      const res = await fetch(`${API_BASE}/api/bureau/${applicantId}`, {
+        signal: controller.signal,
+      });
+
+      if (!res.ok) {
+        throw new Error(`HTTP error! status: ${res.status}`);
+      }
+
+      const report: BureauResponseDTO = await res.json();
+      
+      // 4. Commit response only if this controller is still the active one
+      if (abortControllerRef.current === controller) {
+        setBureauReport(report);
+      }
+    } catch (err) {
+      // Ignore native AbortErrors to avoid throwing runtime errors for intentional cancels
+      if (err instanceof Error && err.name === 'AbortError') {
+        return;
+      }
+      console.error('Failed to fetch bureau report:', err);
+    } finally {
+      // 5. Clean up the ref reference if this specific request just wrapped up
+      if (abortControllerRef.current === controller) {
+        abortControllerRef.current = null;
+      }
+    }
+  }, []);
+
+  // Structural cleanup: Cancel any lingering network requests if the component unmounts
+  useEffect(() => {
+    return () => {
+      if (abortControllerRef.current) {
+        abortControllerRef.current.abort();
+      }
+    };
   }, []);
 
   return (
